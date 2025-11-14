@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pihole
+  namespace: pihole
+  labels:
+    app: pihole
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pihole
+  template:
+    metadata:
+      labels:
+        app: pihole
+    spec:
+      nodeName: pimaster
+      containers:
+        - name: pihole
+          image: pihole/pihole:2025.10.3
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            runAsNonRoot: false
+            readOnlyRootFilesystem: false
+          ports:
+            - name: dns-tcp
+              containerPort: 53
+              hostPort: 53
+              protocol: TCP
+            - name: dns-udp
+              containerPort: 53
+              hostPort: 53
+              protocol: UDP
+            - name: pihole
+              containerPort: 80
+              hostPort: 8001
+              protocol: TCP
+          readinessProbe:
+            tcpSocket: { port: 53 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /admin, port: 80 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          env:
+            - name: FTLCONF_webserver_api_password
+              value: /GkSVGEEFC9o2hlSqmP8/bgqf9980Dv2vNaU1fUsVw4=
+            - name: TZ
+              value: "America/Montreal"
+            - name: FTLCONF_dns_upstreams
+              value: "8.8.8.8;8.8.4.4"
+            - name: FTLCONF_dns_listeningMode
+              value: "all"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          volumeMounts:
+            - name: pihole-etc
+              mountPath: /etc/pihole
+            - name: pihole-dnsmasq
+              mountPath: /etc/dnsmasq.d
+      volumes:
+        - name: pihole-etc
+          hostPath:
+            path: /home/aleepl/pihole/etc-pihole/
+            type: DirectoryOrCreate
+        - name: pihole-dnsmasq
+          hostPath:
+            path: /home/aleepl/pihole/etc-dnsmasq.d/
+            type: DirectoryOrCreate
